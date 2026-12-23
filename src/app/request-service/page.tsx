@@ -1,29 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
+import { Send } from "lucide-react";
 import {
-  CheckCircle2,
-  AlertTriangle,
-  Send,
-  LayoutDashboard,
-  Clock,
-} from "lucide-react";
+  RequestErrorBanner,
+  RequestSuccessBanner,
+  type SubmitResult,
+} from "@/components/request-service/StatusBanner";
 
 type ServiceCode = "" | "SERVICE_1" | "SERVICE_2" | "SERVICE_3";
-
-interface SubmitResult {
-  lead: {
-    id: string;
-    customerName: string;
-    mobile: string;
-    city: string;
-    serviceCode: string;
-    status: "ASSIGNED" | "PENDING_ALLOCATION";
-    pendingReason: string | null;
-    assignedProviderCodes: string[];
-  };
-}
 
 const SERVICE_OPTIONS = [
   {
@@ -42,12 +27,6 @@ const SERVICE_OPTIONS = [
     hint: "Mandatory: Providers 1 & 4 + 1 from Providers 2, 3, 5, 6, 7, 8",
   },
 ];
-
-const SERVICE_LABELS: Record<string, string> = {
-  SERVICE_1: "Service 1",
-  SERVICE_2: "Service 2",
-  SERVICE_3: "Service 3",
-};
 
 export default function RequestServicePage() {
   const [customerName, setCustomerName] = useState("");
@@ -86,13 +65,11 @@ export default function RequestServicePage() {
         }),
       });
       const data = await res.json();
-
       if (!res.ok) {
         setIsDuplicate(res.status === 409 || Boolean(data.duplicate));
         setError(data.error || "Could not submit your enquiry. Please try again.");
         return;
       }
-
       setResult({ lead: data.lead });
       setCustomerName("");
       setMobile("");
@@ -118,97 +95,8 @@ export default function RequestServicePage() {
         </p>
       </div>
 
-      {error && (
-        <div
-          className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${
-            isDuplicate
-              ? "border-amber-200 bg-amber-50 text-amber-900"
-              : "border-red-200 bg-red-50 text-red-900"
-          }`}
-        >
-          <AlertTriangle
-            className={`mt-0.5 h-5 w-5 shrink-0 ${
-              isDuplicate ? "text-amber-600" : "text-red-600"
-            }`}
-          />
-          <div>
-            <p className="font-medium">
-              {isDuplicate ? "Duplicate Enquiry Blocked" : "Submission Error"}
-            </p>
-            <p className="mt-0.5 text-xs opacity-90">{error}</p>
-            {isDuplicate && (
-              <p className="mt-1 text-xs opacity-80">
-                Tip: You can still submit an enquiry with this mobile number for a
-                different service.
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {result && (
-        <div
-          className={`rounded-xl border p-5 space-y-3 ${
-            result.lead.status === "ASSIGNED"
-              ? "border-emerald-200 bg-emerald-50"
-              : "border-amber-200 bg-amber-50"
-          }`}
-        >
-          <div className="flex items-start gap-3">
-            {result.lead.status === "ASSIGNED" ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-            ) : (
-              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-            )}
-            <div className="space-y-1 text-sm">
-              <p
-                className={`font-semibold ${
-                  result.lead.status === "ASSIGNED"
-                    ? "text-emerald-900"
-                    : "text-amber-900"
-                }`}
-              >
-                {result.lead.status === "ASSIGNED"
-                  ? "Enquiry Submitted & Distributed"
-                  : "Enquiry Saved — Pending Allocation"}
-              </p>
-              <p className="text-xs text-slate-700">
-                <span className="font-medium">{result.lead.customerName}</span> (
-                {result.lead.mobile}) &middot;{" "}
-                {SERVICE_LABELS[result.lead.serviceCode] ?? result.lead.serviceCode}{" "}
-                &middot; {result.lead.city}
-              </p>
-
-              {result.lead.status === "ASSIGNED" ? (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  <span className="text-xs text-emerald-800">Assigned to:</span>
-                  {result.lead.assignedProviderCodes.map((code) => (
-                    <span
-                      key={code}
-                      className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
-                    >
-                      Provider {code.replace("P", "")}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="pt-1 text-xs text-amber-800">
-                  Reason: {result.lead.pendingReason}
-                </p>
-              )}
-            </div>
-          </div>
-          <div className="pt-1">
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 hover:underline"
-            >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              View live update in Provider Dashboard
-            </Link>
-          </div>
-        </div>
-      )}
+      {error && <RequestErrorBanner error={error} isDuplicate={isDuplicate} />}
+      {result && <RequestSuccessBanner result={result} />}
 
       <form
         onSubmit={handleSubmit}
@@ -216,10 +104,7 @@ export default function RequestServicePage() {
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label
-              htmlFor="customerName"
-              className="block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="customerName" className="block text-sm font-medium text-slate-700">
               Customer Name <span className="text-red-500">*</span>
             </label>
             <input
@@ -232,12 +117,8 @@ export default function RequestServicePage() {
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
-
           <div className="space-y-1.5">
-            <label
-              htmlFor="mobile"
-              className="block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="mobile" className="block text-sm font-medium text-slate-700">
               Mobile Number <span className="text-red-500">*</span>
             </label>
             <input
@@ -254,10 +135,7 @@ export default function RequestServicePage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <label
-              htmlFor="city"
-              className="block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="city" className="block text-sm font-medium text-slate-700">
               City <span className="text-red-500">*</span>
             </label>
             <input
@@ -270,12 +148,8 @@ export default function RequestServicePage() {
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
             />
           </div>
-
           <div className="space-y-1.5">
-            <label
-              htmlFor="serviceCode"
-              className="block text-sm font-medium text-slate-700"
-            >
+            <label htmlFor="serviceCode" className="block text-sm font-medium text-slate-700">
               Service Type <span className="text-red-500">*</span>
             </label>
             <select
@@ -301,10 +175,7 @@ export default function RequestServicePage() {
         </div>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor="description"
-            className="block text-sm font-medium text-slate-700"
-          >
+          <label htmlFor="description" className="block text-sm font-medium text-slate-700">
             Description of the Requirement <span className="text-red-500">*</span>
           </label>
           <textarea
@@ -320,8 +191,7 @@ export default function RequestServicePage() {
 
         <div className="flex items-center justify-between pt-2">
           <p className="text-xs text-slate-500">
-            Duplicate enquiries for the same mobile number and service are blocked at
-            the database level.
+            Duplicate enquiries for the same mobile number and service are blocked at the database level.
           </p>
           <button
             type="submit"
